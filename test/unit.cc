@@ -440,6 +440,25 @@ static void TestNumbers() {
     EXPECT_EQ(floats.v[8], 0.0);
     EXPECT(std::isinf(floats.v[9]) && floats.v[9] > 0);
   }
+  // Overflow and underflow are told apart by magnitude, not by the sign of
+  // the exponent.
+  floats.v.clear();
+  const std::string zeros(400, '0');
+  EXPECT(pomodoro::Parse("a = 0." + zeros + "1\nb = -0." + zeros +
+                             "1\nc = 1" + zeros + ".0e-50\nd = 0." + zeros +
+                             "1e+50\ne = -1" + zeros + ".0\nf = 0." + zeros +
+                             "1e400\ng = 1e-310",
+                         floats));
+  EXPECT_EQ(floats.v.size(), 7u);
+  if (floats.v.size() == 7) {
+    EXPECT(floats.v[0] == 0 && !std::signbit(floats.v[0]));
+    EXPECT(floats.v[1] == 0 && std::signbit(floats.v[1]));
+    EXPECT(std::isinf(floats.v[2]) && floats.v[2] > 0);
+    EXPECT(floats.v[3] == 0 && !std::signbit(floats.v[3]));
+    EXPECT(std::isinf(floats.v[4]) && floats.v[4] < 0);
+    EXPECT_EQ(floats.v[5], 0.1);
+    EXPECT_EQ(floats.v[6], 1e-310);
+  }
   // A float longer than the stack buffer.
   const std::string digits(300, '1');
   EXPECT_EQ(Events("a = 0." + digits), "#0.a 0.1111111111111111f\n");
