@@ -108,9 +108,9 @@
 #define POMODORO_DEF inline
 #endif
 
-#define POMODORO_VERSION_MAJOR 0
-#define POMODORO_VERSION_MINOR 1
-#define POMODORO_VERSION_PATCH 0
+#define POMODORO_VERSION_MAJOR 0  // x-release-please-major
+#define POMODORO_VERSION_MINOR 1  // x-release-please-minor
+#define POMODORO_VERSION_PATCH 0  // x-release-please-patch
 
 namespace pomodoro {
 
