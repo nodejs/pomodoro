@@ -13,6 +13,8 @@ set(POMODORO_SIMDUTF_DIR "" CACHE PATH "Directory containing simdutf.h/simdutf.c
 set(POMODORO_FAST_FLOAT_DIR "" CACHE PATH "Directory containing fast_float/fast_float.h")
 # For the comparison in the benchmark only: a directory containing toml++/toml.hpp.
 set(POMODORO_TOMLPLUSPLUS_DIR "" CACHE PATH "Directory containing toml++/toml.hpp")
+set(POMODORO_TOMLLANG_TOMLTEST_SUITE_DIR "${CMAKE_SOURCE_DIR}/test/toml-test"
+    CACHE PATH "Directory or archive containing the toml-test suite (empty or OFF to skip)")
 set(POMODORO_USE_SIMDUTF "AUTO" CACHE STRING "Use system simdutf via find_package (AUTO, ON, OFF)")
 set_property(CACHE POMODORO_USE_SIMDUTF PROPERTY STRINGS AUTO ON OFF)
 set(POMODORO_USE_FAST_FLOAT "AUTO" CACHE STRING "Use system fast_float via find_package (AUTO, ON, OFF)")
@@ -108,10 +110,41 @@ endif()
 
 enable_testing()
 add_test(NAME unit COMMAND pomodoro_unit)
-add_test(NAME emit COMMAND pomodoro_emit ${CMAKE_SOURCE_DIR}/test/toml-test)
-find_package(Python3 COMPONENTS Interpreter)
-if(Python3_FOUND)
-  add_test(NAME suite COMMAND ${Python3_EXECUTABLE} -I
-           ${CMAKE_SOURCE_DIR}/test/check_suite.py $<TARGET_FILE:pomodoro_json>
-           ${CMAKE_SOURCE_DIR}/test/toml-test)
+if(POMODORO_TOMLLANG_TOMLTEST_SUITE_DIR)
+  get_filename_component(_pomodoro_test_suite_dir
+                         "${POMODORO_TOMLLANG_TOMLTEST_SUITE_DIR}" ABSOLUTE)
+  if(EXISTS "${_pomodoro_test_suite_dir}" AND NOT IS_DIRECTORY "${_pomodoro_test_suite_dir}")
+    set(_pomodoro_extract_dir "${CMAKE_CURRENT_BINARY_DIR}/toml-test-extracted")
+    file(REMOVE_RECURSE "${_pomodoro_extract_dir}")
+    file(MAKE_DIRECTORY "${_pomodoro_extract_dir}")
+    execute_process(
+      COMMAND ${CMAKE_COMMAND} -E tar xf "${_pomodoro_test_suite_dir}"
+      WORKING_DIRECTORY "${_pomodoro_extract_dir}"
+      RESULT_VARIABLE _pomodoro_tar_res
+    )
+    if(NOT _pomodoro_tar_res EQUAL 0)
+      message(FATAL_ERROR
+              "Failed to extract POMODORO_TOMLLANG_TOMLTEST_SUITE_DIR: ${_pomodoro_test_suite_dir}")
+    endif()
+    if(EXISTS "${_pomodoro_extract_dir}/tests")
+      set(_pomodoro_test_suite_dir "${_pomodoro_extract_dir}")
+    else()
+      file(GLOB _pomodoro_entries LIST_DIRECTORIES true "${_pomodoro_extract_dir}/*")
+      list(LENGTH _pomodoro_entries _pomodoro_entries_len)
+      if(_pomodoro_entries_len EQUAL 1)
+        list(GET _pomodoro_entries 0 _pomodoro_test_suite_dir)
+      else()
+        set(_pomodoro_test_suite_dir "${_pomodoro_extract_dir}")
+      endif()
+    endif()
+  endif()
+  add_test(NAME emit COMMAND pomodoro_emit "${_pomodoro_test_suite_dir}")
+  find_package(Python3 COMPONENTS Interpreter)
+  if(Python3_FOUND)
+    add_test(NAME suite COMMAND ${Python3_EXECUTABLE} -I
+             ${CMAKE_SOURCE_DIR}/test/check_suite.py $<TARGET_FILE:pomodoro_json>
+             "${_pomodoro_test_suite_dir}")
+  endif()
+else()
+  add_test(NAME emit COMMAND pomodoro_emit)
 endif()
