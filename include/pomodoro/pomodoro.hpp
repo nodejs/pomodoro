@@ -76,6 +76,7 @@
 #include <string_view>
 #include <vector>
 
+#if !defined(POMODORO_COMPILED) || defined(POMODORO_IMPLEMENTATION)
 #if defined(POMODORO_USE_SIMDUTF)
 #include "simdutf.h"
 #endif
@@ -84,6 +85,27 @@
 #include "fast_float/fast_float.h"
 #else
 #include <charconv>
+#endif
+#endif
+
+#if defined(POMODORO_COMPILED)
+#if defined(POMODORO_SHARED)
+#if defined(_WIN32)
+#if defined(POMODORO_IMPLEMENTATION)
+#define POMODORO_API __declspec(dllexport)
+#else
+#define POMODORO_API __declspec(dllimport)
+#endif
+#else
+#define POMODORO_API __attribute__((visibility("default")))
+#endif
+#else
+#define POMODORO_API
+#endif
+#define POMODORO_DEF POMODORO_API
+#else
+#define POMODORO_API
+#define POMODORO_DEF inline
 #endif
 
 #define POMODORO_VERSION_MAJOR 0
@@ -136,7 +158,7 @@ struct Datetime {
 // seconds without trailing zeros, a zero offset as "Z"), and returns the
 // length. `out` must have room for kMaxDatetimeLength characters.
 inline constexpr size_t kMaxDatetimeLength = 35;
-size_t FormatDatetime(const Datetime& dt, char* out);
+POMODORO_API size_t FormatDatetime(const Datetime& dt, char* out);
 
 enum class Error : uint8_t {
   kNone = 0,
@@ -384,7 +406,14 @@ inline size_t Utf8SequenceLength(const uint8_t* s, size_t left) {
 }
 
 // Computes a 1-based line and code point column for an offset.
-inline void LocateOffset(std::string_view text, size_t offset, Result* r) {
+#if defined(POMODORO_COMPILED) && !defined(POMODORO_IMPLEMENTATION)
+POMODORO_API void LocateOffset(std::string_view text, size_t offset, Result* r);
+POMODORO_API size_t CheckInput(std::string_view text, Error* error,
+                               const char** message, bool* ascii);
+POMODORO_API bool ParseDouble(std::string_view s, double* out);
+#else
+POMODORO_DEF void LocateOffset(std::string_view text, size_t offset,
+                               Result* r) {
   if (offset > text.size()) offset = text.size();
   uint32_t line = 1;
   size_t line_start = 0;
@@ -408,8 +437,8 @@ inline void LocateOffset(std::string_view text, size_t offset, Result* r) {
 // nowhere else (not in comments, nor in any kind of string), so the parser
 // does not need to look for them again. Returns the offset of the first
 // problem, or text.size().
-inline size_t CheckInput(std::string_view text, Error* error,
-                         const char** message, bool* ascii) {
+POMODORO_DEF size_t CheckInput(std::string_view text, Error* error,
+                               const char** message, bool* ascii) {
   const char* data = text.data();
   const size_t size = text.size();
   *ascii = true;
@@ -517,7 +546,7 @@ inline size_t CheckInput(std::string_view text, Error* error,
 
 // Parses a float that matches the TOML grammar, with the underscores
 // removed. Overflow gives infinity and underflow zero, as strtod does.
-inline bool ParseDouble(std::string_view s, double* out) {
+POMODORO_DEF bool ParseDouble(std::string_view s, double* out) {
   if (!s.empty() && s[0] == '+') s.remove_prefix(1);
 #if defined(POMODORO_USE_FAST_FLOAT) ||                              \
     (defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L && \
@@ -580,6 +609,7 @@ inline bool ParseDouble(std::string_view s, double* out) {
   return end == cstr + s.size();
 #endif
 }
+#endif  // !POMODORO_COMPILED || POMODORO_IMPLEMENTATION
 
 inline bool IsLeapYear(unsigned y) {
   return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
@@ -1772,7 +1802,8 @@ class Parser {
 
 }  // namespace detail
 
-inline size_t FormatDatetime(const Datetime& dt, char* out) {
+#if !defined(POMODORO_COMPILED) || defined(POMODORO_IMPLEMENTATION)
+POMODORO_DEF size_t FormatDatetime(const Datetime& dt, char* out) {
   char* o = out;
   auto two = [&o](unsigned v) {
     *o++ = static_cast<char>('0' + v / 10 % 10);
@@ -1821,6 +1852,7 @@ inline size_t FormatDatetime(const Datetime& dt, char* out) {
   }
   return static_cast<size_t>(o - out);
 }
+#endif  // !POMODORO_COMPILED || POMODORO_IMPLEMENTATION
 
 template <typename Handler>
 Result Parse(std::string_view input, Handler& handler,

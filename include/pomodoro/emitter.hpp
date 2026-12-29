@@ -209,7 +209,10 @@ inline size_t FormatFixedFast(double v, char* buf) {
 }
 
 // Writes a float so that it reads back as the same value, and as a float.
-inline size_t FormatDouble(double v, char* buf) {
+#if defined(POMODORO_COMPILED) && !defined(POMODORO_IMPLEMENTATION)
+POMODORO_API size_t FormatDouble(double v, char* buf);
+#else
+POMODORO_DEF size_t FormatDouble(double v, char* buf) {
   if (const size_t n = FormatFixedFast(v, buf)) return n;
   if (std::isnan(v)) {
     memcpy(buf, "nan", 3);
@@ -246,6 +249,7 @@ inline size_t FormatDouble(double v, char* buf) {
   }
   return n;
 }
+#endif  // !POMODORO_COMPILED || POMODORO_IMPLEMENTATION
 
 inline bool ValidDatetime(const Datetime& dt) {
   const bool date = dt.kind != DatetimeKind::kLocalTime;
@@ -760,6 +764,10 @@ class Emitter {
   size_t written_ = 0;
   bool ascii_ = true;
 };
+
+#if defined(POMODORO_COMPILED) && !defined(POMODORO_IMPLEMENTATION)
+extern template class POMODORO_API Emitter<StringSink>;
+#endif
 
 }  // namespace pomodoro
 
