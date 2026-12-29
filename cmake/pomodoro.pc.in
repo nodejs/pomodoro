@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@POMODORO_PKGCONFIG_LIBDIR@
+includedir=@POMODORO_PKGCONFIG_INCLUDEDIR@
+
+Name: pomodoro
+Description: A small, fast, exception-free TOML 1.1 parser and emitter for C++20
+Version: @PROJECT_VERSION@
+URL: https://github.com/nodejs/pomodoro
+Libs: -L${libdir} -lpomodoro
+Cflags: -I${includedir} -DPOMODORO_COMPILED@POMODORO_PKGCONFIG_CFLAGS@
